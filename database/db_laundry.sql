@@ -107,7 +107,7 @@ CREATE TABLE `pelanggan` (
   `alamat_pelanggan` text NOT NULL,
   `jenis_kelamin` enum('L','P') NOT NULL,
   `telp_pelanggan` varchar(15) NOT NULL,
-  `no_ktp` varchar(30) NOT NULL
+  `no_ktp` varchar(30) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 --

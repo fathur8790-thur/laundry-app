@@ -13,7 +13,7 @@ if ($id === false || $id === null || $id <= 0) {
 if (is_outlet_scoped_role()) {
     $outletId = current_outlet_id();
     $stmt = $conn->prepare(
-        'SELECT t.kode_invoice, t.status_bayar,
+        'SELECT t.id_transaksi, t.kode_invoice, t.status_bayar,
                 COALESCE(p.nama_pelanggan, "Pelanggan dihapus") AS nama_pelanggan,
                 d.total_harga, d.total_bayar
          FROM transaksi t
@@ -25,7 +25,7 @@ if (is_outlet_scoped_role()) {
     $stmt->bind_param('ii', $id, $outletId);
 } else {
     $stmt = $conn->prepare(
-        'SELECT t.kode_invoice, t.status_bayar,
+        'SELECT t.id_transaksi, t.kode_invoice, t.status_bayar,
                 COALESCE(p.nama_pelanggan, "Pelanggan dihapus") AS nama_pelanggan,
                 d.total_harga, d.total_bayar
          FROM transaksi t
@@ -68,7 +68,10 @@ require __DIR__ . '/../layout/header.php';
                     <p class="h5 mb-1">Total Tagihan: <?= e(format_rupiah($data['total_harga'])); ?></p>
                     <p class="h5 mb-1">Total Uang Bayar: <?= e(format_rupiah($data['total_bayar'])); ?></p>
                     <p class="h4 font-weight-bold mb-4">Kembalian: <?= e(format_rupiah($kembalian)); ?></p>
-                    <a href="transaksi.php" class="btn btn-primary">Kembali ke Daftar Transaksi</a>
+                    <div class="d-flex justify-content-center flex-wrap" style="gap: 10px;">
+                        <a href="struk.php?id=<?= (int) $data['id_transaksi']; ?>" target="_blank" rel="noopener noreferrer" class="btn btn-success">Cetak Struk</a>
+                        <a href="transaksi.php" class="btn btn-primary">Kembali ke Daftar Transaksi</a>
+                    </div>
                 </div>
             </div>
         </div>

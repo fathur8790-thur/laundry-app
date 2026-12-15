@@ -13,8 +13,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['btn-simpan'])) {
     $telp = trim((string) ($_POST['telp_pelanggan'] ?? ''));
     $jenisKelamin = (string) ($_POST['jenis_kelamin'] ?? '');
 
-    if ($nama === '' || $alamat === '' || $noKtp === '' || $telp === '' || !in_array($jenisKelamin, ['L', 'P'], true)) {
-        set_flash('danger', 'Semua kolom pelanggan wajib diisi dengan benar.');
+    if ($nama === '' || $alamat === '' || $telp === '' || !in_array($jenisKelamin, ['L', 'P'], true)) {
+        set_flash('danger', 'Nama, alamat, nomor telepon, dan jenis kelamin wajib diisi.');
         redirect_to('tambah_pelanggan.php');
     }
 
@@ -63,20 +63,16 @@ require __DIR__ . '/../layout/header.php';
                     <?= csrf_field(); ?>
                     <div class="card-body">
                         <div class="form-group">
-                            <label for="no_ktp">No KTP Pelanggan</label>
-                            <input type="text" name="no_ktp" id="no_ktp" class="form-control" placeholder="Masukkan nomor KTP" maxlength="30" required>
-                        </div>
-                        <div class="form-group">
                             <label for="nama_pelanggan">Nama Pelanggan</label>
                             <input type="text" name="nama_pelanggan" id="nama_pelanggan" class="form-control" placeholder="Masukkan nama lengkap" maxlength="228" required>
                         </div>
                         <div class="form-group">
-                            <label for="alamat_pelanggan">Alamat Pelanggan</label>
-                            <textarea class="form-control" rows="4" id="alamat_pelanggan" name="alamat_pelanggan" placeholder="Masukkan alamat lengkap" required></textarea>
-                        </div>
-                        <div class="form-group">
                             <label for="telp_pelanggan">No Telepon</label>
                             <input type="tel" name="telp_pelanggan" id="telp_pelanggan" class="form-control" placeholder="Contoh: 081234567890" maxlength="15" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="alamat_pelanggan">Alamat Pelanggan</label>
+                            <textarea class="form-control" rows="4" id="alamat_pelanggan" name="alamat_pelanggan" placeholder="Masukkan alamat lengkap" required></textarea>
                         </div>
                         <div class="form-group">
                             <label for="jenis_kelamin">Jenis Kelamin</label>
@@ -84,6 +80,10 @@ require __DIR__ . '/../layout/header.php';
                                 <option value="L">Laki-laki</option>
                                 <option value="P">Perempuan</option>
                             </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="no_ktp">No KTP (opsional)</label>
+                            <input type="text" name="no_ktp" id="no_ktp" class="form-control" placeholder="Kosongkan jika tidak diperlukan" maxlength="30">
                         </div>
                     </div>
                     <div class="card-action">

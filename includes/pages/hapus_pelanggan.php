@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 
+if (($_SESSION['role'] ?? '') !== 'admin') {
+    set_flash('danger', 'Hanya administrator yang dapat menghapus data pelanggan.');
+    redirect_to('pelanggan.php');
+}
+
 verify_csrf_or_redirect('pelanggan.php');
 
 $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);

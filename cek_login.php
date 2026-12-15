@@ -18,6 +18,14 @@ if ($username === '' || $password === '') {
     redirect_to('index.php');
 }
 
+$clientIp = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+$retryAfter = login_rate_limit_check($username, $clientIp);
+if ($retryAfter > 0) {
+    $minutes = max(1, (int) ceil($retryAfter / 60));
+    set_flash('danger', 'Terlalu banyak percobaan login gagal. Coba lagi dalam ' . $minutes . ' menit.');
+    redirect_to('index.php');
+}
+
 $conn = get_db_connection();
 
 $stmt = $conn->prepare('SELECT id_user, nama_user, username, password, outlet_id, role FROM user WHERE username = ? LIMIT 1');
@@ -34,6 +42,7 @@ if ($user !== null && verify_and_upgrade_password($conn, $user, $password)) {
         redirect_to('index.php');
     }
 
+    login_rate_limit_clear($username, $clientIp);
     session_regenerate_id(true);
     $_SESSION['role'] = $role;
     $_SESSION['username'] = (string) $user['username'];
@@ -44,5 +53,6 @@ if ($user !== null && verify_and_upgrade_password($conn, $user, $password)) {
     redirect_to($role . '/index.php');
 }
 
+login_rate_limit_record_failure($username, $clientIp);
 set_flash('danger', 'Username atau password salah.');
 redirect_to('index.php');

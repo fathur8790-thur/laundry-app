@@ -66,6 +66,7 @@ require __DIR__ . '/../layout/header.php';
                     <p class="h4 font-weight-bold mb-4">Total Tagihan: <?= e(format_rupiah($data['total_harga'])); ?></p>
                     <div class="d-flex justify-content-center flex-wrap" style="gap: 10px;">
                         <a href="bayar.php?id=<?= (int) $data['id_transaksi']; ?>" class="btn btn-success">Bayar Sekarang</a>
+                        <a href="struk.php?id=<?= (int) $data['id_transaksi']; ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Cetak Struk</a>
                         <a href="transaksi.php" class="btn btn-primary">Kembali ke Daftar Transaksi</a>
                     </div>
                 </div>

@@ -62,13 +62,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['btn-simpan'])) {
         redirect_to('detail.php?id=' . $id);
     }
 
+    if (!can_update_transaction_status($statusBaru, (string) $data['status_bayar'])) {
+        set_flash('danger', 'Transaksi yang belum dibayar tidak dapat diubah ke status Diambil. Selesaikan pembayaran terlebih dahulu.');
+        redirect_to('detail.php?id=' . $id);
+    }
+
     try {
+        $paymentGuard = $statusBaru === 'diambil' ? " AND status_bayar = 'dibayar'" : '';
         if (is_outlet_scoped_role()) {
             $outletId = current_outlet_id();
-            $stmtUp = $conn->prepare('UPDATE transaksi SET status = ? WHERE id_transaksi = ? AND outlet_id = ?');
+            $stmtUp = $conn->prepare('UPDATE transaksi SET status = ? WHERE id_transaksi = ? AND outlet_id = ?' . $paymentGuard);
             $stmtUp->bind_param('sii', $statusBaru, $id, $outletId);
         } else {
-            $stmtUp = $conn->prepare('UPDATE transaksi SET status = ? WHERE id_transaksi = ?');
+            $stmtUp = $conn->prepare('UPDATE transaksi SET status = ? WHERE id_transaksi = ?' . $paymentGuard);
             $stmtUp->bind_param('si', $statusBaru, $id);
         }
         $stmtUp->execute();
@@ -81,6 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['btn-simpan'])) {
         redirect_to('detail.php?id=' . $id);
     }
 }
+
+$isPaid = ($data['status_bayar'] ?? '') === 'dibayar';
 
 require __DIR__ . '/../layout/header.php';
 ?>
@@ -104,7 +112,12 @@ require __DIR__ . '/../layout/header.php';
         <div class="col-md-10">
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title h4 mb-0">Rincian Transaksi: <?= e($data['kode_invoice']); ?></h2>
+                    <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                        <h2 class="card-title h4 mb-0">Rincian Transaksi: <?= e($data['kode_invoice']); ?></h2>
+                        <a href="struk.php?id=<?= $id; ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm ml-auto">
+                            <i class="fas fa-print mr-1" aria-hidden="true"></i>Cetak Struk
+                        </a>
+                    </div>
                 </div>
                 <form action="detail.php?id=<?= $id; ?>" method="post">
                     <?= csrf_field(); ?>
@@ -159,7 +172,7 @@ require __DIR__ . '/../layout/header.php';
                                 <textarea id="detail_keterangan" class="form-control" rows="2" readonly><?= e($data['keterangan']); ?></textarea>
                             </div>
                         <?php endif; ?>
-                        <?php if ($data['status_bayar'] === 'dibayar') : ?>
+                        <?php if ($isPaid) : ?>
                             <div class="form-group">
                                 <label for="detail_bayar">Total Bayar</label>
                                 <input type="text" id="detail_bayar" class="form-control" value="<?= e(format_rupiah($data['total_bayar'])); ?>" readonly>
@@ -180,20 +193,27 @@ require __DIR__ . '/../layout/header.php';
                         <?php endif; ?>
                         <div class="form-group">
                             <label for="detail_status">Status Transaksi</label>
-                            <select name="status" id="detail_status" class="form-control" required>
+                            <select name="status" id="detail_status" class="form-control" aria-describedby="status-help" required>
                                 <?php foreach ($statusList as $key) : ?>
-                                    <option value="<?= e($key); ?>" <?= $key === $data['status'] ? 'selected' : ''; ?>>
-                                        <?= e(ucfirst($key)); ?>
+                                    <?php $disabledOption = ($key === 'diambil' && !$isPaid && $data['status'] !== 'diambil'); ?>
+                                    <option value="<?= e($key); ?>" <?= $key === $data['status'] ? 'selected' : ''; ?> <?= $disabledOption ? 'disabled' : ''; ?>>
+                                        <?= e(ucfirst($key)); ?><?= $disabledOption ? ' (Wajib lunas terlebih dahulu)' : ''; ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                            <?php if (!$isPaid) : ?>
+                                <small id="status-help" class="form-text text-muted">Status Diambil hanya dapat dipilih setelah pembayaran lunas.</small>
+                            <?php else : ?>
+                                <small id="status-help" class="form-text text-muted">Pilih status pengerjaan cucian terbaru.</small>
+                            <?php endif; ?>
                         </div>
                     </div>
-                    <div class="card-action">
+                    <div class="card-action d-flex flex-wrap" style="gap: 8px;">
                         <button type="submit" name="btn-simpan" class="btn btn-success">Simpan Status</button>
-                        <?php if ($data['status_bayar'] !== 'dibayar') : ?>
+                        <?php if (!$isPaid) : ?>
                             <a href="bayar.php?id=<?= $id; ?>" class="btn btn-primary">Bayar Transaksi</a>
                         <?php endif; ?>
+                        <a href="struk.php?id=<?= $id; ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Cetak Struk</a>
                         <a href="transaksi.php" class="btn btn-danger">Kembali</a>
                     </div>
                 </form>

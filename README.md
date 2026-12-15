@@ -1,24 +1,27 @@
 # Aplikasi Pengelolaan Laundry
 
-Aplikasi web pengelolaan operasional laundry berbasis PHP native dan MySQL dengan tiga peran pengguna: **Admin**, **Kasir**, dan **Owner**.
+Aplikasi web pengelolaan operasional laundry berbasis PHP native dan MySQL dengan tiga peran pengguna: **Admin**, **Kasir**, dan **Owner**. Spesifikasi produk lengkap tersedia di [docs/PRD.md](docs/PRD.md).
 
-## Fitur Utama
+## Fitur Utama (v1.1)
 
-- **Admin**: manajemen outlet, paket cuci, pengguna, pelanggan, transaksi, konfirmasi pembayaran, status cucian, serta laporan lintas semua outlet.
-- **Kasir**: manajemen pelanggan, pencatatan transaksi (termasuk biaya tambahan, diskon persen, pajak, dan catatan), konfirmasi pembayaran, pembaruan status cucian, serta laporan khusus outlet tempat kasir bertugas.
-- **Owner**: dashboard statistik pendapatan dan cetak laporan transaksi khusus outlet miliknya.
+- **Admin**: manajemen outlet (1 outlet = maksimal 1 owner), paket cuci, pengguna, pelanggan (termasuk hapus pelanggan), transaksi, cetak struk, konfirmasi pembayaran, status cucian, serta laporan terfilter lintas semua outlet.
+- **Kasir**: tambah dan edit pelanggan (No KTP opsional, No Telepon wajib), pencatatan transaksi (biaya tambahan, diskon persen, pajak, pembulatan rupiah, catatan), cetak struk, konfirmasi pembayaran, pembaruan status cucian (`diambil` wajib lunas), serta laporan terfilter khusus outlet sendiri.
+- **Owner**: dashboard statistik pendapatan, filter laporan berdasarkan tanggal dan status pembayaran, serta cetak laporan khusus outlet miliknya.
+- **Keamanan**: guard autentikasi/peran, prepared statements, escaping XSS, proteksi CSRF + `POST` untuk semua aksi hapus, hashing bcrypt, serta pembatasan percobaan login gagal (rate limiting).
 
 ## Struktur Proyek
 
 ```text
 .
 ├── index.php                # Halaman login
-├── cek_login.php            # Autentikasi pengguna dan sesi
+├── cek_login.php            # Autentikasi pengguna, sesi, dan login rate limiter
 ├── config/
-│   └── app.php              # Koneksi DB, guard role, CSRF, hashing password, perhitungan harga, helper tanggal/rupiah
+│   └── app.php              # Koneksi DB (+ opsi SSL), guard role, CSRF, bcrypt, pricing, rate limiter, filter laporan
+├── docs/
+│   └── PRD.md               # Product Requirements Document (v1.1)
 ├── includes/
 │   ├── layout/              # Header, footer, dan flash alert bersama
-│   └── pages/               # Modul halaman bersama (dashboard, pelanggan, transaksi, laporan, cetak, logout)
+│   └── pages/               # Modul halaman bersama (dashboard, pelanggan, transaksi, struk, laporan, cetak, logout)
 ├── admin/                   # Entry point role admin & CRUD khusus admin (outlet, paket, pengguna)
 ├── kasir/                   # Entry point role kasir (terisolasi per outlet)
 ├── owner/                   # Entry point role owner (terisolasi per outlet)
@@ -33,7 +36,7 @@ Aplikasi web pengelolaan operasional laundry berbasis PHP native dan MySQL denga
 ## Prasyarat
 
 - PHP 8.1 atau 8.2+ dengan ekstensi `mysqli`
-- MySQL 5.7+ / 8.0+ atau MariaDB 10.4+ (misalnya melalui XAMPP atau Laragon)
+- MySQL 5.7+ / 8.0+ atau MariaDB 10.4+ (lokal seperti XAMPP/Laragon atau Managed MySQL Cloud seperti TiDB Cloud / Aiven)
 - Web server Apache/Nginx atau PHP built-in server untuk pengembangan lokal
 
 ## Cara Instalasi Lokal
@@ -44,7 +47,7 @@ Aplikasi web pengelolaan operasional laundry berbasis PHP native dan MySQL denga
    cd laundry-app
    ```
 2. Buat database bernama `db_laundry` di MySQL/phpMyAdmin, lalu import file [database/db_laundry.sql](database/db_laundry.sql).
-3. Salin `.env.example` menjadi `.env` dan sesuaikan kredensial database bila berbeda dari default XAMPP:
+3. Salin `.env.example` menjadi `.env` dan sesuaikan kredensial database bila berbeda dari default XAMPP (aktifkan `DB_SSL=true` dan isi `DB_SSL_CA` bila memakai MySQL Cloud):
    ```bash
    cp .env.example .env
    ```

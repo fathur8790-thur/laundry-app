@@ -1,49 +1,22 @@
 <?php
 declare(strict_types=1);
 
+$filters = parse_report_filters($_GET);
 $rows = [];
 $outletLabel = 'Semua Outlet';
 
-if (is_outlet_scoped_role()) {
-    $outletId = current_outlet_id();
-    if ($outletId !== null) {
-        $stmtOut = $conn->prepare('SELECT nama_outlet FROM outlet WHERE id_outlet = ? LIMIT 1');
-        $stmtOut->bind_param('i', $outletId);
-        $stmtOut->execute();
-        $outRow = $stmtOut->get_result()->fetch_assoc();
-        $stmtOut->close();
-        $outletLabel = (string) ($outRow['nama_outlet'] ?? 'Outlet');
+$scopedOutletId = is_outlet_scoped_role() ? current_outlet_id() : null;
+if (is_outlet_scoped_role() && $scopedOutletId !== null) {
+    $stmtOut = $conn->prepare('SELECT nama_outlet FROM outlet WHERE id_outlet = ? LIMIT 1');
+    $stmtOut->bind_param('i', $scopedOutletId);
+    $stmtOut->execute();
+    $outRow = $stmtOut->get_result()->fetch_assoc();
+    $stmtOut->close();
+    $outletLabel = (string) ($outRow['nama_outlet'] ?? 'Outlet');
+}
 
-        $stmt = $conn->prepare(
-            'SELECT t.kode_invoice, t.status, t.status_bayar,
-                    COALESCE(p.nama_pelanggan, "Pelanggan dihapus") AS nama_pelanggan,
-                    d.total_harga,
-                    COALESCE(o.nama_outlet, "Outlet dihapus") AS nama_outlet
-             FROM transaksi t
-             INNER JOIN detail_transaksi d ON d.id_transaksi = t.id_transaksi
-             LEFT JOIN pelanggan p ON p.id_pelanggan = t.id_pelanggan
-             LEFT JOIN outlet o ON o.id_outlet = t.outlet_id
-             WHERE t.outlet_id = ?
-             ORDER BY t.tgl DESC, t.id_transaksi DESC'
-        );
-        $stmt->bind_param('i', $outletId);
-        $stmt->execute();
-        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-        $stmt->close();
-    }
-} else {
-    $result = $conn->query(
-        'SELECT t.kode_invoice, t.status, t.status_bayar,
-                COALESCE(p.nama_pelanggan, "Pelanggan dihapus") AS nama_pelanggan,
-                d.total_harga,
-                COALESCE(o.nama_outlet, "Outlet dihapus") AS nama_outlet
-         FROM transaksi t
-         INNER JOIN detail_transaksi d ON d.id_transaksi = t.id_transaksi
-         LEFT JOIN pelanggan p ON p.id_pelanggan = t.id_pelanggan
-         LEFT JOIN outlet o ON o.id_outlet = t.outlet_id
-         ORDER BY t.tgl DESC, t.id_transaksi DESC'
-    );
-    $rows = $result->fetch_all(MYSQLI_ASSOC);
+if ($filters['error'] === null && (!is_outlet_scoped_role() || $scopedOutletId !== null)) {
+    $rows = fetch_report_rows($conn, $filters, $scopedOutletId);
 }
 
 $totalDibayar = 0.0;
@@ -52,6 +25,21 @@ foreach ($rows as $row) {
         $totalDibayar += (float) $row['total_harga'];
     }
 }
+
+$periodeLabel = 'Semua Tanggal';
+if ($filters['date_from'] !== null && $filters['date_to'] !== null) {
+    $periodeLabel = $filters['date_from'] . ' s.d. ' . $filters['date_to'];
+} elseif ($filters['date_from'] !== null) {
+    $periodeLabel = 'Mulai ' . $filters['date_from'];
+} elseif ($filters['date_to'] !== null) {
+    $periodeLabel = 'Sampai ' . $filters['date_to'];
+}
+
+$statusLabel = match ($filters['status_bayar']) {
+    'dibayar' => 'Dibayar',
+    'belum' => 'Belum Dibayar',
+    default => 'Semua Status',
+};
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -74,7 +62,8 @@ foreach ($rows as $row) {
     <header class="text-center mb-4">
         <h1 class="h3 font-weight-bold mb-1">DATA LAPORAN TRANSAKSI LAUNDRY</h1>
         <p class="mb-1"><?= e(format_tanggal_id()); ?></p>
-        <p class="mb-0">Outlet: <?= e($outletLabel); ?> | Dicetak oleh: <?= e($_SESSION['username'] ?? ''); ?></p>
+        <p class="mb-1">Outlet: <?= e($outletLabel); ?> | Periode: <?= e($periodeLabel); ?> | Pembayaran: <?= e($statusLabel); ?></p>
+        <p class="mb-0">Dicetak oleh: <?= e($_SESSION['username'] ?? ''); ?></p>
     </header>
 
     <div class="mb-3 no-print text-right">
@@ -82,10 +71,17 @@ foreach ($rows as $row) {
     </div>
 
     <main>
+        <?php if ($filters['error'] !== null) : ?>
+            <div class="alert alert-danger" role="alert">
+                <?= e($filters['error']); ?>
+            </div>
+        <?php endif; ?>
+
         <table class="table table-bordered">
             <thead class="thead-light">
                 <tr>
                     <th scope="col" style="width: 5%">#</th>
+                    <th scope="col">Tanggal</th>
                     <th scope="col">Kode Invoice</th>
                     <th scope="col">Nama Pelanggan</th>
                     <th scope="col">Status</th>
@@ -97,13 +93,14 @@ foreach ($rows as $row) {
             <tbody>
                 <?php if (empty($rows)) : ?>
                     <tr>
-                        <td colspan="7" class="text-center">Belum ada transaksi yang tercatat.</td>
+                        <td colspan="8" class="text-center">Belum ada transaksi yang sesuai filter.</td>
                     </tr>
                 <?php else : ?>
                     <?php $no = 1; ?>
                     <?php foreach ($rows as $trans) : ?>
                         <tr>
                             <td><?= $no++; ?></td>
+                            <td><?= e((string) ($trans['tgl'] ?? '-')); ?></td>
                             <td><?= e($trans['kode_invoice']); ?></td>
                             <td><?= e($trans['nama_pelanggan']); ?></td>
                             <td><?= e(ucfirst((string) $trans['status'])); ?></td>
@@ -116,7 +113,7 @@ foreach ($rows as $row) {
             </tbody>
             <tfoot>
                 <tr>
-                    <th colspan="5" class="text-right">Total Pendapatan (Dibayar)</th>
+                    <th colspan="6" class="text-right">Total Pendapatan (Dibayar)</th>
                     <th colspan="2"><?= e(format_rupiah($totalDibayar)); ?></th>
                 </tr>
             </tfoot>

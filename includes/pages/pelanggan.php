@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 $title = 'Data Pelanggan';
 $activeNav = 'pelanggan';
+$canDeleteCustomer = (($_SESSION['role'] ?? '') === 'admin');
 
 $result = $conn->query('SELECT id_pelanggan, nama_pelanggan, no_ktp, alamat_pelanggan, telp_pelanggan, jenis_kelamin FROM pelanggan ORDER BY id_pelanggan DESC');
 $rows = $result->fetch_all(MYSQLI_ASSOC);
@@ -37,11 +38,12 @@ require __DIR__ . '/../layout/header.php';
                         <table id="basic-datatables" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
-                                    <th scope="col" style="width: 7%">#</th>
+                                    <th scope="col" style="width: 6%">#</th>
                                     <th scope="col">Nama</th>
-                                    <th scope="col" style="width: 18%;">No KTP</th>
-                                    <th scope="col" style="width: 24%;">Alamat</th>
-                                    <th scope="col" style="width: 14%;">Jenis Kelamin</th>
+                                    <th scope="col">No Telepon</th>
+                                    <th scope="col">No KTP</th>
+                                    <th scope="col" style="width: 22%;">Alamat</th>
+                                    <th scope="col" style="width: 12%;">Jenis Kelamin</th>
                                     <th scope="col" style="width: 12%">Aksi</th>
                                 </tr>
                             </thead>
@@ -51,7 +53,8 @@ require __DIR__ . '/../layout/header.php';
                                     <tr>
                                         <td><?= $no++; ?></td>
                                         <td><?= e($plg['nama_pelanggan']); ?></td>
-                                        <td><?= e($plg['no_ktp']); ?></td>
+                                        <td><?= e($plg['telp_pelanggan']); ?></td>
+                                        <td><?= trim((string) ($plg['no_ktp'] ?? '')) !== '' ? e($plg['no_ktp']) : '-'; ?></td>
                                         <td><?= e($plg['alamat_pelanggan']); ?></td>
                                         <td><?= $plg['jenis_kelamin'] === 'L' ? 'Laki-laki' : 'Perempuan'; ?></td>
                                         <td>
@@ -59,13 +62,15 @@ require __DIR__ . '/../layout/header.php';
                                                 <a href="edit_pelanggan.php?id=<?= (int) $plg['id_pelanggan']; ?>" class="btn btn-link btn-primary action-icon-btn" aria-label="Edit pelanggan <?= e($plg['nama_pelanggan']); ?>" title="Edit">
                                                     <i class="fa fa-edit" aria-hidden="true"></i>
                                                 </a>
-                                                <form action="hapus_pelanggan.php" method="post" onsubmit="return confirm('Yakin hapus pelanggan ini?');">
-                                                    <?= csrf_field(); ?>
-                                                    <input type="hidden" name="id" value="<?= (int) $plg['id_pelanggan']; ?>">
-                                                    <button type="submit" class="btn btn-link text-danger action-icon-btn" aria-label="Hapus pelanggan <?= e($plg['nama_pelanggan']); ?>" title="Hapus">
-                                                        <i class="fa fa-times" aria-hidden="true"></i>
-                                                    </button>
-                                                </form>
+                                                <?php if ($canDeleteCustomer) : ?>
+                                                    <form action="hapus_pelanggan.php" method="post" onsubmit="return confirm('Yakin hapus pelanggan ini?');">
+                                                        <?= csrf_field(); ?>
+                                                        <input type="hidden" name="id" value="<?= (int) $plg['id_pelanggan']; ?>">
+                                                        <button type="submit" class="btn btn-link text-danger action-icon-btn" aria-label="Hapus pelanggan <?= e($plg['nama_pelanggan']); ?>" title="Hapus">
+                                                            <i class="fa fa-times" aria-hidden="true"></i>
+                                                        </button>
+                                                    </form>
+                                                <?php endif; ?>
                                             </div>
                                         </td>
                                     </tr>

@@ -4,7 +4,7 @@ declare(strict_types=1);
 $title = 'Pilih Pelanggan';
 $activeNav = 'transaksi';
 
-$result = $conn->query('SELECT id_pelanggan, nama_pelanggan, no_ktp, alamat_pelanggan, jenis_kelamin FROM pelanggan ORDER BY nama_pelanggan ASC');
+$result = $conn->query('SELECT id_pelanggan, nama_pelanggan, telp_pelanggan, no_ktp, alamat_pelanggan, jenis_kelamin FROM pelanggan ORDER BY nama_pelanggan ASC');
 $rows = $result->fetch_all(MYSQLI_ASSOC);
 
 require __DIR__ . '/../layout/header.php';
@@ -55,11 +55,12 @@ require __DIR__ . '/../layout/header.php';
                             <table id="basic-datatables" class="display table table-striped table-hover">
                                 <thead>
                                     <tr>
-                                        <th scope="col" style="width: 7%">#</th>
+                                        <th scope="col" style="width: 6%">#</th>
                                         <th scope="col">Nama</th>
-                                        <th scope="col" style="width: 20%;">No KTP</th>
-                                        <th scope="col" style="width: 25%;">Alamat</th>
-                                        <th scope="col" style="width: 15%;">Jenis Kelamin</th>
+                                        <th scope="col">No Telepon</th>
+                                        <th scope="col">No KTP</th>
+                                        <th scope="col" style="width: 22%;">Alamat</th>
+                                        <th scope="col" style="width: 12%;">Jenis Kelamin</th>
                                         <th scope="col" style="width: 12%">Aksi</th>
                                     </tr>
                                 </thead>
@@ -69,7 +70,8 @@ require __DIR__ . '/../layout/header.php';
                                         <tr>
                                             <td><?= $no++; ?></td>
                                             <td><?= e($plg['nama_pelanggan']); ?></td>
-                                            <td><?= e($plg['no_ktp']); ?></td>
+                                            <td><?= e($plg['telp_pelanggan']); ?></td>
+                                            <td><?= trim((string) ($plg['no_ktp'] ?? '')) !== '' ? e($plg['no_ktp']) : '-'; ?></td>
                                             <td><?= e($plg['alamat_pelanggan']); ?></td>
                                             <td><?= $plg['jenis_kelamin'] === 'L' ? 'Laki-laki' : 'Perempuan'; ?></td>
                                             <td>

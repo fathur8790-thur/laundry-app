@@ -23,7 +23,10 @@ function assert_true(bool $condition, string $label): void
 
 function assert_same(mixed $expected, mixed $actual, string $label): void
 {
-    assert_true($expected === $actual, $label . ($expected === $actual ? '' : ' (expected ' . var_export($expected, true) . ', got ' . var_export($actual, true) . ')'));
+    assert_true(
+        $expected === $actual,
+        $label . ($expected === $actual ? '' : ' (expected ' . var_export($expected, true) . ', got ' . var_export($actual, true) . ')')
+    );
 }
 
 function wcag_luminance(string $hex): float
@@ -48,11 +51,12 @@ function wcag_contrast(string $fg, string $bg): float
     return (max($la, $lb) + 0.05) / (min($la, $lb) + 0.05);
 }
 
-// 1. Unit tests: transaction pricing calculation
+// 1. Unit tests: transaction pricing calculation & Rupiah rounding
 assert_same(44000.0, hitung_total_transaksi(2200, 20), 'Pricing: basic harga * qty');
 assert_same(104000.0, hitung_total_transaksi(10000, 10, 5000, 10, 9000), 'Pricing: applies discount, additional fee, and tax');
 assert_same(5000.0, hitung_total_transaksi(10000, 2, 5000, 100, 0), 'Pricing: 100% discount leaves only additional fee');
 assert_same(16500.0, hitung_total_transaksi(5000, 3.3), 'Pricing: fractional kg quantity');
+assert_same(9333.0, hitung_total_transaksi(3333, 3, 0, 6.66, 0), 'Pricing: rounds fractional Rupiah to nearest whole Rupiah');
 
 $threwQty = false;
 try {
@@ -78,7 +82,46 @@ try {
 }
 assert_true($threwNeg, 'Pricing: rejects negative additional fee');
 
-// 2. Unit tests: formatting & escaping (PHP 8.2 null safety)
+// 2. Unit tests: transaction status payment gate (v1.1)
+assert_true(!can_update_transaction_status('diambil', 'belum'), 'Status gate: blocks diambil when unpaid');
+assert_true(can_update_transaction_status('diambil', 'dibayar'), 'Status gate: allows diambil when paid');
+assert_true(can_update_transaction_status('selesai', 'belum'), 'Status gate: allows selesai before payment');
+assert_true(can_update_transaction_status('proses', 'belum'), 'Status gate: allows proses before payment');
+assert_true(!can_update_transaction_status('batal', 'dibayar'), 'Status gate: rejects unknown status');
+
+// 3. Unit tests: login rate limiter (v1.1)
+$rlDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'laundry_rl_test_' . bin2hex(random_bytes(4));
+$t0 = 1700000000;
+for ($i = 0; $i < 4; $i++) {
+    login_rate_limit_record_failure('admin', '10.0.0.1', $rlDir, $t0 + $i);
+}
+assert_same(0, login_rate_limit_check('admin', '10.0.0.1', $rlDir, $t0 + 10), 'Rate limit: 4 failures do not lock');
+login_rate_limit_record_failure('admin', '10.0.0.1', $rlDir, $t0 + 20);
+assert_true(login_rate_limit_check('admin', '10.0.0.1', $rlDir, $t0 + 21) > 0, 'Rate limit: 5th failure locks (username, IP)');
+assert_same(0, login_rate_limit_check('admin', '10.0.0.2', $rlDir, $t0 + 21), 'Rate limit: other IP is not locked out for same username');
+assert_same(0, login_rate_limit_check('admin', '10.0.0.1', $rlDir, $t0 + LOGIN_RL_WINDOW_SECONDS + 1), 'Rate limit: lock expires after window');
+login_rate_limit_clear('admin', '10.0.0.1', $rlDir);
+assert_same(0, login_rate_limit_check('admin', '10.0.0.1', $rlDir, $t0 + 25), 'Rate limit: clear resets account+IP lock');
+foreach (glob($rlDir . DIRECTORY_SEPARATOR . '*') ?: [] as $tmpFile) {
+    @unlink($tmpFile);
+}
+@rmdir($rlDir);
+
+// 4. Unit tests: report filter parsing (v1.1)
+$fValid = parse_report_filters(['date_from' => '2026-12-01', 'date_to' => '2026-12-15', 'status_bayar' => 'dibayar']);
+assert_same(null, $fValid['error'], 'Report filter: valid date range & status accepted');
+assert_same('date_from=2026-12-01&date_to=2026-12-15&status_bayar=dibayar', build_report_query_string($fValid), 'Report filter: query string preserved for print');
+
+$fSwap = parse_report_filters(['date_from' => '2026-12-20', 'date_to' => '2026-12-10']);
+assert_true($fSwap['error'] !== null, 'Report filter: rejects date_from > date_to');
+
+$fBadDate = parse_report_filters(['date_from' => '2026-02-30']);
+assert_true($fBadDate['error'] !== null, 'Report filter: rejects impossible calendar date');
+
+$fBadStatus = parse_report_filters(['status_bayar' => 'invalid']);
+assert_same('', $fBadStatus['status_bayar'], 'Report filter: unknown status falls back to all');
+
+// 5. Unit tests: formatting, escaping, env loader (PHP 8.2 null safety)
 assert_same('Rp 0', format_rupiah(null), 'Rupiah formatter handles null safely');
 assert_same('Rp 125.000', format_rupiah(125000), 'Rupiah formatter formats thousands');
 assert_same('Desember', nama_bulan_id(12), 'Indonesian month name for December');
@@ -87,18 +130,24 @@ assert_same('&lt;script&gt;&quot;x&quot;&lt;/script&gt;', e('<script>"x"</script
 assert_same('', e(null), 'HTML escaping handles null');
 assert_true(preg_match('/^CLN\d{16}$/', generate_invoice_code()) === 1, 'Invoice code follows CLN + 16 digits format');
 
-// 3. Unit test: .env file loader
 $tmpEnv = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'laundry_test_' . bin2hex(random_bytes(4)) . '.env';
-file_put_contents($tmpEnv, "# comment\nLAUNDRY_TEST_KEY=\"hello_world\"\n");
+file_put_contents($tmpEnv, "# comment\nLAUNDRY_TEST_KEY=\"hello_world\"\nLAUNDRY_TEST_SSL=true\n");
 load_env_file($tmpEnv);
 @unlink($tmpEnv);
 assert_same('hello_world', env_value('LAUNDRY_TEST_KEY'), 'Env loader parses quoted key=value pairs');
+assert_true(env_bool('LAUNDRY_TEST_SSL', false), 'Env bool helper parses true');
 
-// 4. Static security, architecture & UI regression checks
+// 6. Static security, architecture & UI regression checks
 $root = dirname(__DIR__);
 assert_true(!file_exists($root . '/kasir/tambah_outlet.php'), 'Security: kasir/tambah_outlet.php removed');
 assert_true(!file_exists($root . '/kasir/tambah_paket.php'), 'Security: kasir/tambah_paket.php removed');
+assert_true(!file_exists($root . '/kasir/hapus_pelanggan.php'), 'Security: kasir/hapus_pelanggan.php removed (admin-only delete)');
+assert_true(file_exists($root . '/admin/struk.php') && file_exists($root . '/kasir/struk.php'), 'Receipts: admin/struk.php and kasir/struk.php present');
+assert_true(file_exists($root . '/docs/PRD.md'), 'Docs: docs/PRD.md present');
 assert_true(!is_dir($root . '/assets/plugins'), 'Assets: unused assets/plugins directory removed');
+
+$hapusPlgCode = (string) file_get_contents($root . '/includes/pages/hapus_pelanggan.php');
+assert_true(str_contains($hapusPlgCode, "!== 'admin'"), 'Security: includes/pages/hapus_pelanggan.php enforces admin role');
 
 foreach (['admin', 'kasir', 'owner'] as $roleDir) {
     $koneksi = file_get_contents($root . '/' . $roleDir . '/koneksi.php');
@@ -138,14 +187,15 @@ foreach ($badPatterns as $needle => $description) {
     assert_true(empty($hits), $description . (empty($hits) ? '' : ' [found in: ' . implode(', ', $hits) . ']'));
 }
 
-// 5. SQL schema integrity checks
+// 7. SQL schema integrity checks
 $sql = (string) file_get_contents($root . '/database/db_laundry.sql');
 assert_true(!str_contains($sql, 'paket_cuci_ibfk_2'), 'SQL: contradictory duplicate FK paket_cuci_ibfk_2 removed');
 assert_true(str_contains($sql, 'uq_user_username'), 'SQL: UNIQUE index on user.username present');
 assert_true(str_contains($sql, '`total_bayar` int(11) NOT NULL DEFAULT 0'), 'SQL: strict-mode default on detail_transaksi.total_bayar');
+assert_true(str_contains($sql, '`no_ktp` varchar(30) DEFAULT NULL'), 'SQL: pelanggan.no_ktp is optional (DEFAULT NULL)');
 assert_true(substr_count($sql, '$2y$10$') >= 4, 'SQL: demo user accounts use bcrypt hashes');
 
-// 6. WCAG AA contrast verification on app-overrides.css palette
+// 8. WCAG AA contrast verification on app-overrides.css palette
 $contrastChecks = [
     ['btn-success', '#ffffff', '#157347'],
     ['btn-danger', '#ffffff', '#c9302c'],

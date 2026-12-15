@@ -57,6 +57,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['btn-simpan'])) {
         redirect_to('edit_pengguna.php?id=' . $idUser);
     }
 
+    if ($role === 'owner' && $idOutlet !== null && $idOutlet > 0) {
+        $stmtOwner = $conn->prepare("SELECT id_user FROM user WHERE role = 'owner' AND outlet_id = ? AND id_user <> ? LIMIT 1");
+        $stmtOwner->bind_param('ii', $idOutlet, $idUser);
+        $stmtOwner->execute();
+        $existingOwner = $stmtOwner->get_result()->fetch_assoc();
+        $stmtOwner->close();
+
+        if ($existingOwner !== null) {
+            set_flash('danger', 'Outlet tersebut sudah memiliki owner. Ubah penugasan owner melalui menu Edit Outlet.');
+            redirect_to('edit_pengguna.php?id=' . $idUser);
+        }
+    }
+
     try {
         // Only update password hash when a non-empty password is explicitly provided.
         if ($password !== '') {
