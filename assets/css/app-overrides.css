@@ -1,0 +1,114 @@
+/* WCAG AA contrast, keyboard focus, pointer affordance, and mobile touch targets */
+
+a[href],
+button:not(:disabled),
+select:not(:disabled),
+label[for],
+input[type="submit"]:not(:disabled),
+input[type="button"]:not(:disabled) {
+    cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+    cursor: not-allowed;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid #0d47a1 !important;
+    outline-offset: 2px !important;
+}
+
+.main-header a:focus-visible,
+.main-header button:focus-visible,
+.panel-header a:focus-visible,
+.btn-primary:focus-visible,
+.btn-success:focus-visible,
+.btn-danger:focus-visible,
+.login100-form-btn:focus-visible {
+    outline: 3px solid #ffeb3b !important;
+    outline-offset: 2px !important;
+}
+
+/* Override low-contrast Atlantis button & muted text tokens to meet WCAG AA 4.5:1 */
+.btn-success,
+.btn-success:hover,
+.btn-success:focus {
+    background-color: #157347 !important;
+    border-color: #146c43 !important;
+    color: #ffffff !important;
+}
+
+.btn-danger,
+.btn-danger:hover,
+.btn-danger:focus {
+    background-color: #c9302c !important;
+    border-color: #b52b27 !important;
+    color: #ffffff !important;
+}
+
+.card-category,
+.text-muted {
+    color: #575f66 !important;
+}
+
+.card-secondary .op-8,
+.card-secondary .op-7,
+.panel-header .op-7,
+.card-dark .op-8 {
+    opacity: 1 !important;
+    color: #ffffff !important;
+}
+
+/* Darken rightmost stop on login button so white text passes >= 4.5:1 across entire width */
+.login100-form-btn {
+    background: #b8145e;
+    background: linear-gradient(90deg, #8b329b, #b8145e, #a51256) !important;
+}
+
+/* Touch targets (minimum 44x44px) and inline delete form alignment */
+.form-button-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.form-button-action form {
+    display: inline;
+    margin: 0;
+}
+
+.action-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    padding: 8px !important;
+}
+
+.sr-only-focusable:focus {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
